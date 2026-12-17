@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Headroom — Interactive design</title>
+<style>
+*{box-sizing:border-box}
+:root{
+ color-scheme:light;--desk:#c7d5dc;--side:#e9eff3;--paper:#fff;--panel:#f5f7f9;--ink:#182631;--sub:#506170;--line:#dce3e8;
+ --blue:#0663c1;--primary:#0966c5;--select:#d1e3f5;--good:#146548;--bad:#b3312c;--warn:#895000;--ring:#0072db;
+ --button:#fff;--edge:#c6cdd2;--sky:#e9f5f8;--sky2:#fbf4df;--sun:#ffe09d;--haze:#aecfd5;--peak:#79aab6;--ridge:#458896;--forest:#255f6a;--pine:#164651;--snow:#f9fcfd;--mist:#fff;
+ --shadow:0 1px 2px #112f4c19;
+}
+:root.dark{
+ color-scheme:dark;--desk:#15242e;--side:#202c36;--paper:#192229;--panel:#222e37;--ink:#f1f6fa;--sub:#b1c3cf;--line:#384652;
+ --blue:#7bbbff;--primary:#0966c5;--select:#264868;--good:#79dcb4;--bad:#ff928d;--warn:#f4bf69;--ring:#8ac9ff;
+ --button:#35434f;--edge:#53616c;--sky:#1c3040;--sky2:#525d6f;--sun:#edf5fb;--haze:#526a81;--peak:#405971;--ridge:#2b465a;--forest:#1a3344;--pine:#102534;--snow:#a7bdce;--mist:#839cb3;
+ --shadow:0 1px 2px #0004;
+}
+body{margin:0;font:13px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;background:var(--desk);color:var(--ink);-webkit-font-smoothing:antialiased}
+#wrap{margin:auto;position:relative}#stage{width:1100px;transform-origin:top left}
+button,select{font:inherit;color:inherit;cursor:pointer}
+button,.row,.stacked,nav,.actions,.tools,.segment,.badge,.top,.meta,.status,.pair{display:flex;align-items:center}
+button,select{border:1px solid var(--edge);background:var(--button);border-radius:100px;height:28px;padding:0 12px;gap:6px;font-weight:500;justify-content:center;box-shadow:var(--shadow);white-space:nowrap}
+button:hover:not(:disabled),select:hover{filter:brightness(.95)}.dark button:hover:not(:disabled){filter:brightness(1.06)}
+button:active:not(:disabled){transform:translateY(1px)}
+button:disabled,button.primary:disabled{cursor:default;color:var(--sub);background:var(--panel);box-shadow:none}
+button.flat{border:0;background:none;box-shadow:none;padding:0;color:var(--blue)}button.flat:hover{text-decoration:underline}
+button.primary{background:var(--primary);color:white;border-color:#0001}
+button.destructive{background:#b32e29;border-color:#0001;color:white}
+:focus-visible{outline:3px solid var(--ring);outline-offset:3px}
+svg{display:block;flex-shrink:0}h1,h2,h3,p{margin:0}
+h1{font-size:17px;letter-spacing:-.35px;font-weight:650}
+h2{font-size:19px;line-height:1.25;font-weight:640;letter-spacing:-.45px}
+h3{font-size:14px;font-weight:600;letter-spacing:-.15px}
+b,strong{font-weight:600}small,.small,.meta{font-size:12px}
+small,.sub,.meta,.hint{color:var(--sub)}
+small{display:block;margin-top:2px}
+.num,.stat,.subvalue{font-variant-numeric:tabular-nums}
+.grow{flex:1;min-width:0}.row{gap:10px}.pair{justify-content:space-between;gap:12px}
+.tools{gap:10px;position:relative}
+.tools button,.tools select{font-size:12px;height:27px;background:var(--button);border:1px solid var(--line)}
+.tools select{width:187px;padding-left:8px}.tools label{font-weight:550}.tools span{color:var(--ink);font-size:12px}
+.window{height:720px;width:1100px;display:grid;grid-template-columns:210px 1fr;overflow:hidden;position:relative}
+aside{display:flex;flex-direction:column;padding:0 12px 20px;}
+.lights{display:flex;gap:8px;margin:21px 0 0 8px}
+.lights i{width:12px;height:12px;border-radius:100%;background:#ff5f57;box-shadow:inset 0 0 0 1px #0001}
+.lights i+i{background:#febc2e}.lights i:last-child{background:#28c840}
+.brand{margin:35px 8px 26px;font-size:19px;font-weight:660;letter-spacing:-.6px}
+.logo{border-radius:9px;box-shadow:0 1px 3px #133d5626;overflow:hidden}
+nav{align-items:stretch;flex-direction:column;gap:3px}
+nav button{background:transparent;box-shadow:none;padding:0 12px;border:0;justify-content:flex-start;gap:11px;font-size:14px;height:36px;font-weight:400}
+nav button svg{color:var(--blue)}
+nav button:hover{background:var(--panel)}
+nav button[aria-current]{font-weight:580}
+.device{margin:0 8px;padding-top:15px;border-top:1px solid var(--edge);gap:11px}
+.device svg{color:var(--sub)}.device small{font-size:11px}
+main{min-width:0;position:relative}
+.top{height:57px;gap:14px;justify-content:space-between;padding:0 18px 0 31px}
+.hero{height:222px;position:relative;background:var(--sky);overflow:hidden}
+.land{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.heroCopy{position:relative;padding:51px 0 0 34px}
+.status{color:var(--good);font-size:13px;font-weight:600;gap:6px}
+.headline{margin:9px 0 8px;font-size:30px;letter-spacing:-1.1px;font-weight:650;line-height:1.2}
+.hero p{font-size:14px;line-height:1.5;color:var(--sub);max-width:373px}
+.content{padding:29px 34px}
+.activity{display:grid;grid-template-columns:1fr 1fr 1fr;margin:25px 0 40px}
+.metric{padding:0 24px;border-left:1px solid var(--line)}
+.metric:first-child{padding-left:0;border:0}.metric:last-child{padding-right:0}
+.metric .row{gap:7px;font-weight:550}.metric .row svg{color:var(--sub)}
+.stat{font-size:26px;letter-spacing:-.8px;font-weight:580;margin:5px 0 0}
+.stat span{font-size:15px;letter-spacing:0;color:var(--sub);font-weight:400}
+.spark{width:100%;height:45px;margin:8px 0}
+.bar{height:8px;border-radius:5px;overflow:hidden;background:var(--line)}
+.bar div{height:100%;background:var(--blue);border-radius:5px}
+.track{height:45px;margin:8px 0;display:flex;align-items:center}.track .bar{width:100%}
+.meta{gap:5px}.suggestion{background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:90px;margin-top:17px;padding:15px 18px;gap:15px}
+.suggestion small{font-size:13px;margin-top:4px}
+.titleLine{height:34px;margin-bottom:4px}.titleLine~.hint{margin-bottom:22px}
+.segment{padding:2px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.segment button{border:none;background:none;box-shadow:none;font-size:12px;padding:0 12px;height:23px;border-radius:6px}
+.segment button[aria-pressed=true]{background:var(--button);box-shadow:var(--shadow),0 0 0 1px #6b849324}
+.graph{margin:18px 0 13px}.graph .row{gap:16px}
+.graph .row strong{font-size:15px}
+.history{width:100%;height:72px;margin-top:12px}.axis{font-size:12px;color:var(--sub);margin-top:4px}
+.section{margin-top:25px}.section h2{font-size:16px}.section .pair{margin-bottom:9px}
+.list{border:1px solid var(--line);border-radius:11px}
+.item{min-height:61px;padding:9px 14px;gap:12px}.item+.item{border-top:1px solid var(--line)}
+.item .name{font-weight:550}.item .num{text-align:right;min-width:82px}.item button{min-width:80px}
+.item .end{width:81px;text-align:center;color:var(--sub);font-size:12px}
+.badge{flex-shrink:0;width:33px;height:33px;border-radius:8px;justify-content:center;color:white;box-shadow:inset 0 0 0 1px #0001}
+.badge.large{width:44px;height:44px;border-radius:11px}
+.info{border:1px solid var(--line);border-radius:10px;padding:13px 15px;gap:12px;background:var(--panel);margin-top:20px}
+.info p,.info small{font-size:13px;line-height:1.5}.info>svg,.blue{color:var(--blue)}.warn{color:var(--warn)}
+.item input{margin:0 2px;flex:none}input{width:16px;height:16px;accent-color:var(--primary)}
+input:not(:checked){appearance:none;border:1.5px solid var(--sub);border-radius:4px;background:var(--paper)}
+.checkable{cursor:pointer}.checkable:hover{background:var(--panel);border-radius:9px}
+.item.compact{min-height:54px;padding:8px 14px}
+.center{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:12px;height:512px}
+.center p{color:var(--sub);max-width:370px;line-height:1.6}.center>svg{margin-bottom:5px;color:var(--blue)}.center button{margin-top:6px}
+dialog::backdrop{background:#0b182748}
+dialog[open],#popover:not([hidden]){animation:show .16s ease-out}
+dialog h2{font-size:18px}dialog p{color:var(--sub);line-height:1.55;margin:10px 0 16px}
+dialog .list{margin:14px 0}dialog .item{font-size:13px;min-height:53px;padding:10px 12px}
+dialog .item small{overflow-wrap:anywhere}
+.actions{gap:10px;justify-content:flex-end;margin-top:22px}
+#popover{position:absolute;z-index:5;right:0;top:51px;width:302px;padding:16px}
+#popover .status{margin:17px 0 8px}#popover .pair{margin:9px 0}
+#popover .row{margin-bottom:13px}#popover button{width:100%;margin-top:14px}
+.spinner{animation:spin 1.2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes show{from{opacity:0;transform:translateY(-4px)}}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+/* Wallpaper and material are preview-only approximations of macOS 26. */
+:root{
+ --glass:rgba(247,251,255,.67);--rail:rgba(239,249,255,.60);--specular:#ffffffdb;
+ --sheen:linear-gradient(128deg,#ffffff45,transparent 48%,#f7fcff23);
+ --glassInk:#102438;--glassSub:#102438;--glassIcon:#064887;
+ --selection:#ffffffa1;--filter:blur(29px) saturate(145%);
+ --wallTop:#52a5e2;--wallBottom:#134895;--pearl:#e7fbff;--crest:#6cdfea;--surf:#168dc4;--deep:#064085;--shade:#072554;--light:#fff3de;--sand:#ffb388;--coral:#e67356;
+}
+:root.dark{
+ --glass:rgba(16,29,43,.72);--rail:rgba(11,27,44,.72);--specular:#ffffff45;
+ --sheen:linear-gradient(128deg,#b6e7ff1e,transparent 48%,#a7bffc0c);
+ --glassInk:#f6faff;--glassSub:#f6faff;--glassIcon:#aad6ff;
+ --selection:#acdfff30;
+ --wallTop:#132f62;--wallBottom:#020e21;--pearl:#8edfff;--crest:#1b9abb;--surf:#075286;--deep:#04285a;--shade:#020b22;--light:#9eaed1;--sand:#635c89;--coral:#3a365e;
+}
+#wallpaper{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.tools{height:44px;margin-bottom:14px;padding:0 11px 0 17px;background:var(--panel);border-radius:24px;box-shadow:0 4px 18px #05193322}
+.tools select{border-radius:14px}.tools .toggle{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px}
+.tools .toggle input{margin:0}
+.window{background:transparent;border-radius:25px;box-shadow:0 30px 68px #00162d42,0 4px 12px #00132329,0 0 0 1px #04152629}
+.window:after{position:absolute;content:"";pointer-events:none;inset:0;box-shadow:inset 0 1px 1px var(--specular),inset 0 0 0 1px #fff3;border-radius:inherit}
+aside,.top,#popover,dialog,.footer{
+ background:var(--sheen),var(--glass);-webkit-backdrop-filter:var(--filter);backdrop-filter:var(--filter);
+ color:var(--glassInk);border-color:transparent
+}
+aside{background:var(--sheen),var(--rail);border-right:1px solid #29446121;box-shadow:inset -1px 0 var(--specular)}
+nav button svg,.top button svg{color:var(--glassIcon)}
+nav button[aria-current]{background:var(--selection);box-shadow:inset 0 1px 1px var(--specular),0 1px 4px #0027420e}
+.device{border-top-color:color-mix(in srgb,var(--glassInk) 18%,transparent)}
+.device small,.device svg{color:var(--glassSub)}
+.top{box-shadow:inset 0 -1px #20416118}
+.top button{height:32px;padding:0 14px;font-size:13px;color:var(--glassInk);background:var(--selection);border:1px solid #ffffff28;box-shadow:0 2px 6px #0926461f,inset 0 1px var(--specular)}
+.top .failed{color:var(--bad);font-weight:550;background:var(--paper);padding:4px 10px;border-radius:16px}
+#page{height:663px;background:var(--paper)}
+#page:has(.footer){height:585px;border-bottom-left-radius:18px;border-bottom-right-radius:18px}
+.footer{position:absolute;bottom:12px;left:26px;right:26px;padding:9px 10px;border:1px solid #fff4;border-radius:32px;box-shadow:inset 0 1px var(--specular),0 4px 14px #061e3c36}
+.footer button,.actions button,#popover button{height:32px;padding:0 16px}
+.footer span{background:var(--paper);color:var(--ink);border-radius:20px;padding:6px 13px}
+#popover,dialog{border-radius:23px;border:1px solid #fff3;box-shadow:inset 0 1px var(--specular),0 14px 42px #04183138,0 2px 9px #0c1e3222}
+#popover .reading,.sheetBody{background:var(--paper);color:var(--ink);border-radius:14px;padding:12px 14px}
+#popover .status{margin:0 0 12px}
+#popover .row{padding-left:4px}
+dialog{padding:20px;width:514px}
+dialog h2{margin:0 3px 15px}
+.sheetBody>:first-child{margin-top:0}.sheetBody>:last-child{margin-bottom:0}
+.actions{margin-top:16px}
+:root.solid{--filter:none;--sheen:none;--rail:var(--side);--glass:var(--panel);--selection:var(--select);--glassInk:var(--ink);--glassSub:var(--sub);--glassIcon:var(--blue);--specular:transparent}
+.solid .window{background:var(--side)}.solid .top button{background:var(--button);border-color:var(--edge)}
+.solid .footer,.solid #popover,.solid dialog{border-color:var(--edge)}
+</style>
+<svg id="wallpaper" viewBox="0 0 1440 960" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs>
+ <linearGradient id="ocean" x1="0" y1="0" x2=".55" y2="1">
+  <stop stop-color="var(--wallTop)"/><stop offset=".44" stop-color="var(--pearl)"/><stop offset=".68" stop-color="var(--crest)"/><stop offset="1" stop-color="var(--wallBottom)"/>
+ </linearGradient>
+ <linearGradient id="fold" x1=".1" y1="0" x2=".68" y2="1">
+  <stop stop-color="var(--deep)"/><stop offset=".35" stop-color="var(--surf)"/><stop offset=".65" stop-color="var(--crest)"/><stop offset=".83" stop-color="var(--pearl)"/><stop offset="1" stop-color="var(--surf)"/>
+ </linearGradient>
+ <linearGradient id="light" x1=".4" y1="0" x2=".55" y2=".86">
+  <stop stop-color="var(--light)"/><stop offset=".33" stop-color="var(--sand)"/><stop offset=".54" stop-color="var(--coral)"/><stop offset=".82" stop-color="var(--light)"/><stop offset="1" stop-color="var(--pearl)"/>
+ </linearGradient>
+ <radialGradient id="swell" cx=".83" cy=".8" r=".92">
+  <stop stop-color="var(--crest)"/><stop offset=".39" stop-color="var(--surf)"/><stop offset=".82" stop-color="var(--deep)"/><stop offset="1" stop-color="var(--shade)"/>
+ </radialGradient>
+ <linearGradient id="edge" x1=".2" y1=".7" x2=".75" y2=".17">
+  <stop stop-color="var(--shade)"/><stop offset=".48" stop-color="var(--surf)"/><stop offset=".72" stop-color="var(--crest)"/><stop offset="1" stop-color="var(--pearl)"/>
+ </linearGradient>
+ <filter id="soft" x="-.2" y="-.2" width="1.4" height="1.4"><feGaussianBlur stdDeviation="14"/></filter>
+ <filter id="mist" x="-.25" y="-.25" width="1.5" height="1.5"><feGaussianBlur stdDeviation="55"/></filter>
+</defs>
+<path fill="url(#ocean)" d="M0 0H1440V960H0Z"/>
+<path fill="url(#light)" d="M-100 430C415 240 435-120 1430-130Q1150 50 1000 580L-100 860Z"/>
+<path fill="var(--light)" filter="url(#mist)" d="M-110 456Q282 271 502 134 317 365-20 552Z"/>
+<path fill="url(#fold)" d="M-20 355C355 200 180 4 660-90H-20Z"/>
+<path fill="var(--pearl)" opacity=".8" filter="url(#soft)" d="M-20 355C355 200 180 4 660-90 267-18 411 148-20 355Z"/>
+<path fill="url(#swell)" d="M-80 720C412 800 225 334 844 214S1285-114 1530-186V1090H-80Z"/>
+<path fill="var(--shade)" opacity=".64" filter="url(#mist)" d="M-90 744C542 863 158 377 976 201 288 428 525 990-70 952Z"/>
+<path fill="url(#fold)" d="M-80 498C325 776 437 553 698 316S1410 53 1500-71V1100H-80Z"/>
+<path fill="var(--pearl)" filter="url(#soft)" d="M-80 492C325 781 437 553 698 316 446 586 270 770-80 532Z"/>
+<path fill="url(#edge)" d="M-50 555C364 850 616 655 861 444S1310 334 1510 32V1000H-50Z"/>
+<path fill="var(--crest)" opacity=".8" filter="url(#mist)" d="M-100 916C332 612 687 872 1130 325 666 886 282 789-100 1100Z"/>
+<path fill="url(#swell)" d="M-100 995C344 600 874 1003 1101 607S1315 161 1520 81V1100H-100Z"/>
+<path fill="var(--pearl)" opacity=".7" filter="url(#soft)" d="M-100 990C344 600 874 1003 1101 607 853 1065 298 560-100 990Z"/>
+<path fill="url(#fold)" d="M698 1073C1264 1022 1073 573 1480 303V1100Z"/>
+<path fill="url(#edge)" d="M760 1040C1256 955 1252 684 1490 628V1050Z"/>
+</svg>
+
+<div id="wrap"><div id="stage">
+<div class="tools">
+ <label for="scene">Preview</label><select id="scene"></select><span>Sample data · No changes to your Mac</span>
+ <div class="grow"></div><label class="toggle"><input id="reduce" type="checkbox">Reduce Transparency</label><button id="theme"></button><button id="menu" aria-expanded="false" aria-controls="popover"></button>
+</div>
+<div class="window">
+ <aside>
+  <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="brand row"></div><nav aria-label="Headroom"></nav><div class="grow"></div>
+  <div class="device row"></div>
+ </aside>
+ <main><header class="top"><h1 tabindex="-1"></h1><div id="update" aria-live="polite"></div></header><div id="page" aria-live="polite"></div></main>
+</div>
+<div id="popover" hidden role="dialog" aria-label="Headroom menu"></div>
+</div></div>
+<dialog aria-labelledby="sheetTitle"></dialog>
+<script>
+const $=s=>document.querySelector(s)
+const paths={
+ Overview:'M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v5H3z M14 15h7v5h-7z',
+ Memory:'M2 6h20v12H2z M6 9v4m4-4v4m4-4v4m4-4v4M5 18v2m4-2v2m6-2v2m4-2v2',
+ Startup:'M12 2v9m-5-6a9 9 0 1 0 10 0',
+ Storage:'M3 14l2-9h14l2 9M4 14h16a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2ZM17 17h1',
+ Apps:'M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm13-1 5 5-5 5-5-5ZM3 14h7v7H3z M14 14h7v7h-7z',
+ mac:'M4 5h16v12H4zM2 19h20',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2',
+ cpu:'M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
+ check:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM8 12l3 3 5-6',
+ info:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 11v5m0-9v.5',
+ update:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 16V8m-4 4 4-4 4 4',
+ moon:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z',
+ sun:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+ trace:'M1 16h4l4-11 5 15 3-9 2 5h4',
+ box:'M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5',
+ code:'M7 6l-6 6 6 6m10-12 6 6-6 6M14 3l-4 18',
+ leaf:'M4 20 15 9M6 18C0 7 13 6 20 3c0 14-4 19-14 15Z',
+ play:'M6 4v16l14-8Z',wave:'M3 10v4m4-8v12m5-16v20m5-15v10m4-7v4',
+ pen:'M3 21l1-6L17 2l5 5L9 20ZM14 5l5 5M4 15l5 5',
+ folder:'M2 6V4h7l3 3h10v13H2V6ZM2 10h20',
+ trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+ lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3',
+ spin:'M21 12a9 9 0 1 1-9-9',star:'M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z',
+ scan:'M17 10A7 7 0 1 1 3 10a7 7 0 0 1 14 0Zm-2 5 6 6',
+ alert:'M12 3 2 21h20ZM12 10v4m0 3v.2'
+}
+function icon(key,size=18,cls=''){return `<svg class="${cls}" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`}
+function logo(n){return `<svg class="logo" aria-hidden="true" width="${n}" height="${n}" viewBox="0 0 36 36"><rect fill="#126b9e" width="36" height="36"/><circle cx="25" cy="10" r="4" fill="#ffe199"/><path fill="#81d4cf" d="M0 30 13 10 21 21 26 15 36 30V36H0Z"/><path fill="#154760" d="M0 34 12 24 20 29 29 21 36 29V36H0Z"/><path fill="#fff" d="M6 21 13 10 21 21 13 16Z"/></svg>`}
+const palette={code:'#276dc2',leaf:'#16785f',play:'#a53856',wave:'#b55322',pen:'#4858a3',folder:'#277ca5',box:'#9b6121',star:'#ad4062',mac:'#546977'}
+function badge(key,large=false){return `<div class="badge ${large?'large':''}" style="background:${palette[key]}">${icon(key,large?25:19)}</div>`}
+function btn(label,action,cls='',attrs=''){return `<button class="${cls}" data-do="${action}" ${attrs}>${label}</button>`}
+function block(name,detail=''){return `<div class="grow"><div class="name">${name}</div>${detail?`<small>${detail}</small>`:''}</div>`}
+const pages=['Overview','Memory','Startup','Storage','Apps']
+const scenes=[...pages,'Menu bar','Update available','Downloading','Update failed','Before scan','Scanning','Empty','Permission missing','Confirm Trash','Trash result','Skipped items','Quit app','Force Quit','Uninstall app','Login item help','Background help','Quit pending','App removed','15 min history']
+$('#scene').innerHTML=scenes.map(s=>`<option>${s}</option>`).join('')
+$('.brand').innerHTML=logo(34)+'Headroom'
+$('.device').innerHTML=icon('mac',25)+block('This Mac','16 GB RAM · 512 GB disk')
+$('nav').innerHTML=pages.map(p=>btn(icon(p,19)+p,p)).join('')
+$('#menu').innerHTML=icon('check',16)+'Normal · Menu bar'
+function theme(){const dark=document.documentElement.classList.contains('dark');$('#theme').innerHTML=icon(dark?'sun':'moon',15)+(dark?'Light':'Dark')+' mode'}
+theme()
+function transparency(){
+ document.documentElement.classList.toggle('solid',$('#reduce').checked)
+}
+$('#reduce').checked=matchMedia('(prefers-reduced-transparency: reduce)').matches||!CSS.supports('backdrop-filter','blur(1px)')
+$('#reduce').onchange=transparency
+transparency()
+$('#theme').onclick=()=>{document.documentElement.classList.toggle('dark');theme()}
+function fit(){
+ const scale=Math.min(1,Math.max(.62,Math.min((innerWidth-116)/1100,(innerHeight-88)/778)))
+ $('#stage').style.transform='scale('+scale+')'
+ $('#wrap').style.cssText=`width:${1100*scale}px;height:${778*scale}px;margin-top:${Math.max(4,(innerHeight-778*scale)/2-9)}px`
+}
+fit();window.addEventListener('resize',fit)
+function landscape(){
+ // A decorative landscape, independent of the readings.
+ let forest=''
+ for(let i=0;i<145;i++){
+  let x=490+((i*127)%410),y=240-(x-490)*.17+9*Math.sin(i*127%410/37)+Math.cos(i)*4,h=(6+(i*11%21))*(x-440)/380
+  forest+=`<use href="#fir" transform="translate(${x} ${y.toFixed(1)}) scale(${(h/22).toFixed(2)})"/>`
+ }
+ return `<svg class="land" aria-hidden="true" viewBox="0 0 890 222" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="var(--sky)"/><stop offset="1" stop-color="var(--sky2)"/></linearGradient>
+  <linearGradient id="veil"><stop offset=".29" stop-color="var(--sky)"/><stop offset=".68" stop-color="var(--sky)" stop-opacity="0"/></linearGradient>
+  <path id="fir" d="M0-23 -3-13 -1.5-14 -5-6 -3-7 -7 1H7L3-7 5-6 1.5-14 3-13Z"/>
+ </defs>
+ <path fill="url(#sky)" d="M0 0h890v222H0z"/>
+ <circle fill="var(--sun)" cx="691" cy="70" r="34"/>
+ <g fill="var(--mist)" opacity=".65">
+  <path d="M428 83q22-7 45-5 13-12 38-7 21-23 52-2 19-4 25 7l37 7Z"/>
+  <path d="M746 45q17-5 33-4 19-17 46-6 22-3 31 4l28 6Z"/>
+  <path d="M609 87h127q-16-6-44-5-28-13-40-1Z"/>
+ </g>
+ <path fill="var(--haze)" d="M247 197 388 126 410 132 452 108 471 118 500 105 531 126 570 111 610 130 660 99 696 123 762 76 849 128 890 97V222H247Z"/>
+ <path fill="var(--peak)" d="M302 222 437 168 470 145 507 136 541 109 559 105 588 77 606 93 621 99 651 125 675 136 696 153 760 180V222Z"/>
+ <path fill="var(--snow)" d="M528 120 541 109 559 105 588 77 606 93 621 99 644 120 620 109 609 110 583 92 568 114 564 108Z"/>
+ <path fill="var(--ridge)" opacity=".68" d="M588 77 606 93 621 99 651 125 675 136 696 153 663 154 617 135 609 123 599 121 609 117 585 96Z"/>
+ <path fill="var(--peak)" d="M564 203 688 131 730 111 751 86 774 74 797 52 814 61 829 78 846 86 890 117V222Z"/>
+ <path fill="var(--snow)" d="M711 120 730 111 751 86 774 74 797 52 814 61 829 78 846 86 863 98 827 90 804 76 782 98 789 76 770 92 762 89 741 114 746 101Z"/>
+ <path fill="var(--ridge)" d="M797 52 814 61 829 78 846 86 890 117V194L824 145 831 142 806 117 812 117 792 99 804 99 797 81 810 86Z"/>
+ <path fill="var(--ridge)" d="M282 222Q428 180 502 148L526 138 568 151 598 157 623 169 670 164 750 128 768 126 806 112 829 118 890 84V222Z"/>
+ <path fill="var(--haze)" d="M345 222 514 186 576 174 689 174 678 179 756 186 890 222Z"/>
+ <path fill="var(--mist)" opacity=".6" d="M572 184h99l-47 2 33 2H551l56-2Zm-56 15h114l-69 2Z"/>
+ <path fill="var(--forest)" d="M337 222 402 196 447 181 475 170 513 173 556 189 601 197 648 211 697 222ZM634 191 696 172 742 157 775 153 807 133 890 121V222Z"/>
+ <g fill="var(--pine)">${forest}
+ <path d="M496 222 583 216 617 213 685 195 721 187 778 183 842 171 890 161V222Z"/>
+ <use href="#fir" transform="translate(843 188) scale(3.2)"/><use href="#fir" transform="translate(816 188) scale(2.1)"/><use href="#fir" transform="translate(875 184) scale(4)"/>
+ </g>
+ <path fill="url(#veil)" d="M0 0h890v222H0Z"/>
+ <path d="M476 52q6-1 9 4 3-6 10-7m12-12q5 0 7 3 3-5 8-5m-9 23q4 0 6 3 2-4 6-4" fill="none" stroke="var(--forest)" stroke-width="1.6" stroke-linecap="round"/>
+ </svg>`
+}
+const ram=[59,59,62,65,66,64,62,62,61,61,61,63,62,66,65,64,64,65,67,67,70,73,71,69,70,70,69,70,70,73,74,76,72,70,70,69,70,69,70,70]
+const cpu=[10,12,10,14,13,9,18,12,11,15,26,38,20,17,9,11,10,9,13,19,14,16,20,41,32,23,12,10,13,11,15,12,10,19,13,17,9,12,11,14]
+function chart(values,name,color,wide=false){
+ const w=wide?820:225,h=wide?72:45
+ let points=values.map((n,i)=>`${(w*i/(values.length-1)).toFixed(1)},${(h*(1-n/100)).toFixed(1)}`).join(' ')
+ return `<svg role="img" aria-label="${name}" class="${wide?'history':'spark'}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+ <path d="M0 .5h${w} M0 ${h/2}h${w} M0 ${h-.5}h${w}" stroke="var(--line)" stroke-dasharray="3 3" fill="none"/>
+ <polygon points="0,${h} ${points} ${w},${h}" fill="var(--${color})" opacity=".1"/>
+ <polyline points="${points}" stroke="var(--${color})" stroke-width="2" stroke-linejoin="round" fill="none"/></svg>`
+}
+const status=`<div class="status">${icon('check',18)}Normal memory pressure</div>`
+function overview(){
+ return `<section class="hero">${landscape()}<div class="heroCopy">${status}
+ <h2 class="headline">Your Mac is running well.</h2><p>Swap has stayed near 384 MB for the past hour.<br>There’s no need to quit apps.</p></div></section>
+ <div class="content">
+ <div class="pair"><h2>System activity</h2><div class="meta">${icon('clock',14)}Uptime 3d 4h 12m</div></div>
+ <div class="activity">
+ <div class="metric"><div class="row">${icon('Memory')}Memory used</div><div class="stat">11.2 GB <span>of 16 GB</span></div>${chart(ram,'Memory used rose from 59% to 70% over the last hour','blue')}<small>Last hour</small></div>
+ <div class="metric"><div class="row">${icon('cpu')}CPU usage</div><div class="stat">14%</div>${chart(cpu,'CPU usage ranged from 9% to 41% over the last hour','good')}<small>Last hour</small></div>
+ <div class="metric"><div class="row">${icon('Storage')}Disk used</div><div class="stat">318 GB <span>of 512 GB</span></div><div class="track"><div class="bar"><div style="width:62.1%"></div></div></div><small>194 GB available</small></div>
+ </div>
+ <div class="pair"><h2>${excluded.size===2?'Suggestions':'One suggestion'}</h2><div class="meta">Last scan at 10:42 AM</div></div>
+ <div class="suggestion row">${excluded.size===2?icon('check',24,'blue')+block('<h3>Nothing else to review</h3>','Scan Storage when you want to check again.'):badge('code',true)+block(`<h3>Review ${excluded.size?build[excluded.has(0)?1:0][1]:'4.8 GB'} of old build files</h3>`,uninstalled.has(4)?'Slateforge left these files behind when you removed it.':'Slateforge can rebuild these files the next time you open the projects.')+btn('Review…','Storage','primary')}</div></div>`
+}
+const apps=[
+ ['Lumenleaf','leaf','2.7 GB','5 helpers','1.4 GB','Today'],
+ ['Inkwake','pen','1.9 GB','3 helpers','865 MB','Today'],
+ ['Timbrel Bay','wave','1.2 GB','2 helpers','618 MB','Today'],
+ ['Dayferry','play','724 MB','1 helper · Estimated footprint','369 MB','Today'],
+ ['Slateforge','code','','','3.6 GB','23 days ago'],
+ ['Orbital Loom','star','','','240 MB','Unknown']
+]
+const running=i=>!!apps[i][2]&&!closed.has(i)
+function section(title,rows,caption=''){return `<section class="section"><div class="pair"><h2>${title}</h2><span class="sub small">${caption}</span></div><div class="list">${rows}</div></section>`}
+function memory(){
+ const rows=apps.map(([name,key,size,helpers],i)=>running(i)?`<div class="row item">${badge(key)}${block(name,helpers)}<span class="num">${size}</span>${btn('Quit…','quit'+i,'',`aria-label="Quit ${name}"`)}</div>`:'').join('')
+ const hour=period==='1 hour'
+ return `<div class="pair titleLine"><h2>Memory used</h2><div class="segment" role="group" aria-label="History interval">${['15 min','1 hour'].map(p=>btn(p,p,'',`aria-pressed="${period===p}"`)).join('')}</div></div>
+ <div class="graph"><div class="row"><strong>11.2 GB of 16 GB</strong>${status}<span class="sub">Swap used 384 MB · Steady</span></div>
+ ${chart(hour?ram:ram.slice(-11),hour?'Memory used rose from 59% to 70% in one hour':'Memory used ranged from 69% to 76% in 15 minutes','blue',true)}
+ <div class="pair axis"><span>${period} ago</span><span>Memory used · 0–16 GB</span><span>Now</span></div></div>
+ <p class="hint">macOS uses spare RAM to cache files. Normal pressure means it can meet current demand.</p>
+ ${section('Memory by app',rows+`<div class="row item">${badge('mac')}${block('System processes','Managed by macOS')}<span class="num">2.4 GB</span><span class="end">System</span></div>`,'Physical footprint · Helpers included')}
+ <small style="margin-top:12px">Apps are grouped with their helpers. Estimates appear when macOS can’t report the physical footprint.</small>`
+}
+function startup(){
+ function item(key,name,detail,right){return `<div class="item row">${badge(key)}${block(name,detail)}${right}</div>`}
+ return `<div class="pair titleLine"><h2>Login &amp; background items</h2>${btn('Scan again','scanStartup')}</div>
+ <p class="hint">Last scan at 10:42 AM · Change what starts with your Mac in System Settings.</p>
+ <div class="info row">${icon('info',20)}${block('<b>One login item points to a missing app</b>','Removing the entry stops macOS from trying to open it.')}${btn('Show steps','login')}</div>
+ ${section('Open at login',item('folder','Dewplane','The app could have moved or been removed.','<b class="warn">App missing</b>')+item('leaf','Lumenleaf','Opens the main window','Enabled')+item('wave','Timbrel Bay','Opens the sound library','Off'))}
+ ${section('Allow in the background',item('pen','Inkwake Sync','Keeps project previews up to date','Enabled')+item('play','Dayferry Helper','Checks local playback devices','Enabled'),btn('Show steps','background','flat'))}`
+}
+const build=[
+ ['Harbor.build','3.1 GB','Slateforge can rebuild it · Unused for 64 days','~/Library/Caches/Slateforge/Builds/Harbor.build'],
+ ['Estuary.build','1.7 GB','Slateforge can rebuild it · Unused for 47 days','~/Library/Caches/Slateforge/Builds/Estuary.build']
+]
+function selection(){const ids=[...selected];return [ids.length,ids.reduce((n,i)=>n+parseFloat(build[i][1]),0).toFixed(1)]}
+function storage(){
+ const rows=build.map(([name,size,why],i)=>excluded.has(i)?'':`<label class="item compact row checkable"><input type="checkbox" data-build="${i}" ${selected.has(i)?'checked':''}>${badge('code')}${block(name,why)}<span class="num">${size}</span></label>`).join('')
+ return `<div class="pair titleLine"><h2>194 GB available</h2>${btn('Scan again','scanStorage')}</div>
+ <p class="hint">318 GB of 512 GB used · Last scan at 10:42 AM</p>
+ ${rows?section('Developer files',rows,uninstalled.has(4)?'Slateforge was removed':'Slateforge is closed'):''}
+ ${section('App caches',`<div class="row item compact">${badge('leaf')}${block('Lumenleaf previews',running(0)?'App is running. Quit it and scan again.':'Scan again to check this cache.')}<span class="num">620 MB</span></div>`,'Unavailable')}
+ ${section('Large &amp; old files',`<div class="row item compact">${badge('folder')}${block('Tide studies.mov','Downloads · Last opened 8 months ago')}<span class="num">6.2 GB</span></div>`,'For your review only')}
+ <div class="info row">${icon('lock',18)}${block('<b>One folder couldn’t be read</b>','Its size is unknown and excluded from these results.')}${btn('Details','permission')}</div>
+ <div class="pair footer" id="selection"></div>`
+}
+function footer(){
+ const [count,size]=selection()
+ $('#selection').innerHTML=`<span aria-live="polite">${count?`<b>${count} ${count===1?'item':'items'} selected</b> · ${size} GB`:'No items selected'}</span>${btn('Review selected…','confirm','primary',count?'':'disabled')}`
+}
+function appList(){
+ return `<div class="pair titleLine"><h2>Applications</h2>${btn('Scan again','scanApps')}</div>
+ <p class="hint">Last scan at 10:42 AM · Quit an app before moving it to the Trash.</p>
+ ${section('Installed apps',[4,0,1,2,3,5].map(i=>{
+ const [name,key,,,size,date]=apps[i]
+ if(uninstalled.has(i))return ''
+ return `<div class="row item">${badge(key)}${block(name,'Last opened · '+date)}<span class="num">${size}</span>${running(i)?`<span class="end">Running</span>`:btn('Review…','uninstall'+i,'',`aria-label="Review ${name} for uninstall"`)}</div>`
+ }).join(''),'Largest first')}
+ <div class="info row">${icon('info',18)}<p>Review lists the app and related files separately. Personal files stay in place.</p></div>`
+}
+
+const stateCopy={
+ 'Before scan':['scan','Check your storage','A scan looks for rebuildable files and large or old items. Nothing moves until you review it.','Scan storage','scanStorage'],
+ 'Empty':['check','Nothing to review','No eligible files turned up in the folders Headroom could read.','Scan again','scanStorage'],
+ 'Permission missing':['lock','Headroom couldn’t read this folder','~/Documents/Storyboard is restricted. Its size is unknown. To include it, allow access to Documents in System Settings → Privacy & Security → Files and Folders, then scan again.','Scan again','scanStorage']
+}
+function center(){
+ const [key,title,copy,label,action]=stateCopy[state]||['spin','Scanning '+current.toLowerCase()+'…','Checking items on this Mac. Nothing will be moved.','Cancel scan','cancelScan']
+ return `<div class="center">${icon(key,42,key==='spin'?'spinner':'')}<h2>${title}</h2><p>${copy}</p>${btn(label,action,key==='spin'?'':'primary')}${state==='Permission missing'?btn('Back to results','Storage','flat'):''}</div>`
+}
+let current='Overview',state='',update='available',period='1 hour',selected,excluded,closed,uninstalled,focusBefore,scanTimer,updateTimer,priorState,appIndex
+const dialog=$('dialog')
+function reset(){
+ clearTimeout(scanTimer);clearTimeout(updateTimer)
+ selected=new Set();excluded=new Set();closed=new Set();uninstalled=new Set()
+ period='1 hour';update='available';state='';appIndex=0
+}
+function renderUpdate(){
+ $('#update').innerHTML=update==='failed'?`<div class="row"><span class="failed">Update failed. Your version hasn’t changed.</span>${btn('Try again','download')}</div>`:update==='download'?btn(icon('spin',16,'spinner')+'Downloading 1.1…','download','','disabled'):btn(icon('update',15)+'Update','download','','aria-label="Update to Headroom 1.1"')
+}
+function render(){
+ $('h1').textContent=current
+ document.querySelectorAll('nav button').forEach(b=>b.dataset.do===current?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'))
+ $('#page').innerHTML=state?center():current==='Overview'?overview():`<div class="content">${({Memory:memory,Startup:startup,Storage:storage,Apps:appList})[current]()}</div>`
+ if($('#selection'))footer()
+ renderUpdate()
+}
+function go(page,substate=''){
+ clearTimeout(scanTimer)
+ current=page;state=substate;$('#scene').value=state||current
+ render()
+}
+function menu(show){
+ $('#popover').hidden=!show;$('#menu').setAttribute('aria-expanded',show)
+ if(show){
+ $('#scene').value='Menu bar'
+ $('#popover').innerHTML=`<div class="row">${logo(25)}<h3>Headroom</h3></div><div class="reading">${status}
+ <div class="pair"><span>Memory used</span><b>11.2 of 16 GB</b></div>
+ <div class="pair"><span>Swap used</span><b>384 MB · Steady</b></div>
+ ${chart(ram,'Memory used rose from 59% to 70% in the past hour','blue')}<small>Memory used · Last hour</small></div>
+ ${btn('Open Headroom','open','primary')}`
+ $('#popover button').focus()
+ }else if($('#scene').value==='Menu bar')$('#scene').value=state||current
+}
+$('#menu').onclick=()=>menu($('#popover').hidden)
+document.addEventListener('focusin',e=>{if(!e.target.closest('#menu,#popover,#theme,.toggle'))menu(false)})
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#menu,#popover,#theme,.toggle'))menu(false)})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#popover').hidden){menu(false);$('#menu').focus()}})
+function sheet(title,body,label,action,style='primary',cancel='Cancel'){
+ if(!dialog.open)focusBefore=document.activeElement
+ dialog.innerHTML=`<h2 id="sheetTitle">${title}</h2><div class="sheetBody">${body}</div><div class="actions">${cancel?btn(cancel,'dismiss','','autofocus'):''}${btn(label,action,style)}</div>`
+ if(!dialog.open)dialog.showModal()
+ dialog.querySelector('button').focus()
+}
+function dismiss(){
+ dialog.close();$('#scene').value=state||current
+ if(focusBefore?.isConnected)focusBefore.focus()
+ else $('nav [aria-current]').focus()
+}
+dialog.addEventListener('cancel',e=>{e.preventDefault();dismiss()})
+function details(name,size,reason,path=''){
+ return `<div class="row item">${block(' <b>'+name+'</b>',(path?path+'<br>':'')+reason)}<b class="num">${size}</b></div>`
+}
+const trashNote='Space becomes available only when you empty the Trash. Headroom never empties it.'
+function confirmTrash(){
+ const [n,size]=selection()
+ if(!n)return
+ $('#scene').value='Confirm Trash'
+ sheet(`Move ${n} ${n===1?'item':'items'} (${size} GB) to the Trash?`,`<div class="list">${[...selected].map(i=>details(...build[i])).join('')}</div><p>${trashNote}</p>`,'Move to Trash','move','destructive')
+}
+function result(skipped=false){
+ const ids=[...selected].filter(i=>!skipped||i===0)
+ const total=ids.reduce((n,i)=>n+parseFloat(build[i][1]),0).toFixed(1)
+ selected.forEach(i=>excluded.add(i));selected.clear();render()
+ $('#scene').value=skipped?'Skipped items':'Trash result'
+ sheet(`Moved ${ids.length} ${ids.length===1?'item':'items'} (${total} GB) to the Trash`,`<div class="list">${ids.map(i=>details(build[i][0],build[i][1],'In the Trash')).join('')}${skipped?details('Estuary.build','1.7 GB','Skipped. The item moved outside the allowed folder.') : ''}</div><p>${trashNote} To restore an item, select it in the Trash and choose Put Back.</p>`,'Done','dismiss','primary','')
+}
+function quit(i,force=false){
+ appIndex=i
+ const [name,,size,helpers]=apps[i]
+ $('#scene').value=force?'Force Quit':'Quit app'
+ sheet(`${force?'Force quit':'Quit'} ${name}?`,`<div class="list">${details(name,size,helpers+' · Closes the app and its helpers')}</div><p>${force?'The app hasn’t responded. You may lose unsaved changes.':'The app can ask you to save changes before it closes.'}</p>`,force?'Force Quit':'Quit',force?'force':'polite',force?'destructive':'primary')
+}
+function uninstall(i){
+ if(running(i))return
+ appIndex=i
+ const [name,,,,size]=apps[i]
+ $('#scene').value='Uninstall app'
+ const leftovers=i===4?build.filter((_,j)=>!excluded.has(j)).map(item=>details(...item)).join(''):''
+ sheet(`Move ${name} to the Trash?`,`<div class="list">${details(name+'.app',size,'Application bundle · Removes the installed app','/Applications/'+name+'.app')}</div><h3>Related files that will stay</h3>
+ <div class="list">${details(name+' Preferences','24 KB','App settings · Kept for a future installation','~/Library/Preferences/'+name+'.plist')}${leftovers}</div><p>${trashNote}</p>`,'Move to Trash','removeApp','destructive')
+}
+function act(a){
+ if(pages.includes(a)){go(a);return}
+ if(a==='open'){menu(false);go('Overview');$('nav [aria-current]').focus()}
+ if(a==='download'){
+  update='download';renderUpdate();$('#scene').value='Downloading'
+  updateTimer=setTimeout(()=>{update='failed';renderUpdate();if($('#scene').value==='Downloading')$('#scene').value='Update failed'},3600)
+ }
+ if(a==='permission')go('Storage','Permission missing')
+ if(a.startsWith('scan')){
+  if(current==='Storage')selected.clear()
+  priorState=state;go(a.slice(4),'Scanning')
+  scanTimer=setTimeout(()=>go(current),2800)
+ }
+ if(a==='cancelScan')go(current,priorState)
+ if(a==='1 hour'||a==='15 min'){
+  period=a;render();$('#scene').value=a==='15 min'?'15 min history':'Memory';$('.segment [aria-pressed=true]').focus()
+ }
+ if(a==='login'||a==='background'){
+  $('#scene').value=a==='login'?'Login item help':'Background help'
+  const login=a==='login'
+  sheet(login?'Change login items':'Change background items',`<p>Open System Settings → General → Login Items &amp; Extensions. ${login?'Under Open at Login, select the item and click the minus button. To add it again, click the plus button and choose the app.':'Under Allow in the Background, turn off the switch next to the app. Sync or other background features may stop.'}</p>`,'Done','dismiss','primary','')
+ }
+ if(a==='confirm')confirmTrash()
+ if(a==='move')result()
+ if(a==='dismiss')dismiss()
+ if(a.startsWith('quit'))quit(+a.slice(4))
+ if(a==='polite'&&appIndex===2){
+  $('#scene').value='Quit pending'
+  sheet('Timbrel Bay is still open','<p>The app hasn’t responded to the quit request. You can wait or review Force Quit.</p>','Review Force Quit…','reviewForce','','Wait')
+ }else if(a==='polite'||a==='force'){
+  closed.add(appIndex);render();dismiss()
+ }
+ if(a==='reviewForce')quit(appIndex,true)
+ if(a.startsWith('uninstall'))uninstall(+a.slice(9))
+ if(a==='removeApp'){
+  uninstalled.add(appIndex);render();$('#scene').value='App removed'
+  const [name,,,,size]=apps[appIndex]
+  sheet(`Moved ${name} (${size}) to the Trash`,`<p>Related files stayed in place. ${trashNote}</p>`,'Done','dismiss','primary','')
+ }
+}
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-do]');if(b)act(b.dataset.do)})
+document.addEventListener('change',e=>{
+ if(e.target.matches('[data-build]')){
+  const id=+e.target.dataset.build
+  if(e.target.checked)selected.add(id);else selected.delete(id)
+  footer()
+ }
+})
+function preview(s){
+ if(dialog.open)dialog.close()
+ menu(false);reset()
+ if(pages.includes(s))go(s)
+ else if(stateCopy[s]||s==='Scanning'){priorState='Before scan';go('Storage',s)}
+ else if(s==='Menu bar'){go('Overview');menu(true)}
+ else if(s==='Quit app'||s==='Force Quit'){go('Memory');quit(s==='Quit app'?0:2,s==='Force Quit')}
+ else if(s==='Uninstall app'){go('Apps');uninstall(4)}
+ else if(s==='Login item help'||s==='Background help'){go('Startup');act(s==='Login item help'?'login':'background')}
+ else if(s==='Quit pending'){go('Memory');quit(2);act('polite')}
+ else if(s==='App removed'){go('Apps');uninstall(4);act('removeApp')}
+ else if(s==='15 min history'){period='15 min';go('Memory')}
+ else if(['Confirm Trash','Trash result','Skipped items'].includes(s)){
+  selected=new Set([0,1]);go('Storage');if(s==='Confirm Trash')confirmTrash();else result(s==='Skipped items')
+ }else{update=s==='Downloading'?'download':s==='Update failed'?'failed':'available';go('Overview')}
+ $('#scene').value=s
+}
+$('#scene').onchange=e=>preview(e.target.value)
+reset();render()
+</script>
+</html>

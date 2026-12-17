@@ -1,0 +1,11 @@
+.build/
+build/
+dist/
+graphify-out/
+Reports/
+.DS_Store
+*.pem
+*.key
+# Designer and test scratch: browser profiles, screenshots, check scripts
+Design/.*
+.check-profile/

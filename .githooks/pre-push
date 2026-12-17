@@ -1,0 +1,77 @@
+#!/bin/bash
+# Blocks a push that contains personal details or keys, anywhere: ref names,
+# commit and tag headers and messages, file names and file contents.
+# Owner-specific patterns stay out of the repo: git config --add headroom.private '<regex>'
+# Binary files are blocked unless their blob hash is listed in .githooks/approved-binaries
+# after a person has checked them (images can carry hidden text and metadata).
+set -uo pipefail
+export LC_ALL=C GIT_NO_REPLACE_OBJECTS=1   # read the real objects, never stand-ins
+zero=0000000000000000000000000000000000000000
+# Any address at any domain, whatever the part before the at sign looks like (quotes, symbols, Unicode, empty).
+email='[^][:space:]<>(),;@"`'"'"'[]*@[[:alnum:]-]+(\.[[:alnum:]-]+)*\.[[:alpha:]]{2,}'
+ok_email='@users\.noreply\.github\.com$|^noreply@(github|anthropic)\.com$|@example\.(com|org)$|\.(invalid|test|example)$|^git@github\.com$|@[0-9]x\.(png|jpe?g|pdf|svg|heic)$'
+bad='/users/[[:alnum:]._-]+|BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[[:alnum:]]{30,}|github_pat_[[:alnum:]_]{30,}|sk-[[:alnum:]_-]{20,}|AKIA[0-9A-Z]{16}'
+die() { echo "Push blocked: $*"; exit 1; }
+
+private=$(git config --get-all headroom.private | paste -sd '|' -)
+[ -n "$private" ] || die "set headroom.private first (see CLAUDE.md, section 8)."
+echo | grep -qiE -- "$private"; [ $? -le 1 ] || die "a headroom.private pattern is not a valid regex."
+
+fail=0
+# scan LABEL: reads text on stdin. Any grep error blocks the push.
+scan() {
+  local text hits s1 s2 s3
+  text=$(tr -d '\000')
+  hits=$(grep -aoiE -- "$private" <<<"$text"); s1=$?
+  hits+=$'\n'$(grep -aoiE -- "$bad" <<<"$text"); s2=$?
+  em=$(grep -aoE -- "$email" <<<"$text"); s3=$?
+  hits+=$'\n'$(grep -viE -- "$ok_email" <<<"$em"); s4=$?
+  [ $s1 -le 1 ] && [ $s2 -le 1 ] && [ $s3 -le 1 ] && [ $s4 -le 1 ] || die "the scan failed on $1."
+  hits=$(grep -v '^$' <<<"$hits")
+  if [ -n "$hits" ]; then echo "Push blocked: $1 contains:"; sort -u <<<"$hits" | head -5 | sed 's/^/  /'; fail=1; fi
+}
+tmp=$(mktemp) || die "could not make a temporary file."
+trap 'rm -f "$tmp"' EXIT
+approved=$(git show HEAD:.githooks/approved-binaries 2>/dev/null; echo; cat .githooks/approved-binaries 2>/dev/null)
+
+while read -r ref sha remote_ref remote_sha; do
+  scan "the ref name" < <(printf '%s\n%s\n' "$ref" "$remote_ref")
+  [ "$sha" = "$zero" ] && continue
+  objects=""
+  # Peel tags, scanning each tag object's tagger and message on the way.
+  obj=$sha
+  while [ "$(git cat-file -t "$obj")" = tag ]; do
+    scan "tag ${obj:0:8}" < <(git cat-file -p "$obj")
+    # One layer at a time, so every tag in a chain is scanned.
+    obj=$(git cat-file -p "$obj" | awk '/^object / {print $2; exit}')
+    [ -n "$obj" ] || die "could not peel a tag."
+  done
+  [ "$(git cat-file -t "$obj")" = commit ] || die "$ref points at a $(git cat-file -t "$obj"), not a commit."
+  # A remote commit we don't have locally can't bound the range, so check it all.
+  if [ "$remote_sha" != "$zero" ] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then range="$remote_sha..$obj"; else range="$obj"; fi
+  commits=$(git rev-list "$range") || die "could not list commits."
+  for c in $commits; do
+    # Raw object: every header (author, committer, mergetag, signatures) and the message.
+    scan "commit ${c:0:8}" < <(git cat-file -p "$c")
+    # Changed paths, unescaped, and the blobs they point to (merges against each parent).
+    changes=$(git -c core.quotePath=false diff-tree -r -m --root --no-renames --ignore-submodules=none --no-commit-id --raw "$c") || die "could not read ${c:0:8}."
+    scan "file names in ${c:0:8}" < <(cut -f2- <<<"$changes")
+    # Links to other repositories (submodules) aren't used here and can't be scanned.
+    awk '$2 == "160000"' <<<"$changes" | grep -q . && { echo "Push blocked: ${c:0:8} adds a submodule."; fail=1; }
+    for blob in $(awk '$5 != "D" && $2 != "160000" {print $4}' <<<"$changes" | sort -u); do
+      [ "$blob" = "$zero" ] && continue
+      # Read each file once, and stop if the read fails.
+      git cat-file blob "$blob" > "$tmp" || die "could not read $blob."
+      # Binary means the file contains a NUL byte anywhere, not just in its first block.
+      # Binaries without NUL bytes are still scanned as text below.
+      nuls=$(tr -cd '\000' < "$tmp" | wc -c) || die "could not read $blob."
+      if [ "$nuls" -gt 0 ]; then
+        grep -qx "$blob" <<<"$approved" || { echo "Push blocked: binary file $blob in ${c:0:8} isn't in .githooks/approved-binaries."; fail=1; }
+        scan "binary $blob" < "$tmp"
+      else
+        scan "a file in ${c:0:8}" < "$tmp"
+      fi
+    done
+  done
+done
+exit $fail

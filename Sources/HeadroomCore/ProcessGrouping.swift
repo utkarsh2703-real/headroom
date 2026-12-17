@@ -354,10 +354,12 @@ public enum ProcessGrouping {
 
             // Always prefer ri_phys_footprint; NEVER use residentSizeBytes as an exact footprint.
             if let footprint = member.physicalFootprintBytes {
-                totalKnown = totalKnown.addingReportingOverflow(footprint).partialValue
+                let (sum, overflow) = totalKnown.addingReportingOverflow(footprint)
+                totalKnown = overflow ? .max : sum
                 knownCount += 1
             } else if let fallback = member.fallbackFootprintBytes {
-                totalKnown = totalKnown.addingReportingOverflow(fallback).partialValue
+                let (sum, overflow) = totalKnown.addingReportingOverflow(fallback)
+                totalKnown = overflow ? .max : sum
                 knownCount += 1
                 estimateCount += 1
             } else {

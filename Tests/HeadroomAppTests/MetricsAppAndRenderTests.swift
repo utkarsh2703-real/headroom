@@ -7,6 +7,15 @@ import Testing
 
 @Suite("Headroom M2 Application, Launched-App (A13, A14, L02) & Screen Render Tests")
 struct MetricsAppAndRenderTests {
+    @Test func liveCatalogSeesEveryRunningProcess() {
+        // Regression: proc_listallpids returns a count, not bytes. Dividing it again dropped ~90% of processes.
+        let systemCount = Int(proc_listallpids(nil, 0))
+        let snapshot = LiveProcessCatalog().snapshotProcesses()
+        let seen = snapshot.processes.count + snapshot.unreadableCount
+        #expect(systemCount > 0)
+        #expect(seen * 10 >= systemCount * 8, "saw \(seen) of about \(systemCount) processes")
+    }
+
     private let mib: UInt64 = 1_048_576
     private let gib: UInt64 = 1_073_741_824
 

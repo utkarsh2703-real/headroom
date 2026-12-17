@@ -174,20 +174,21 @@ public struct LiveProcessCatalog: ProcessCatalog {
     }
 
     public func snapshotProcesses() -> ProcessCatalogSnapshot {
-        let initialBytes = proc_listallpids(nil, 0)
-        guard initialBytes > 0 else {
+        // proc_listallpids returns a PID count (not bytes) for both the size query and the fill.
+        let initialCount = proc_listallpids(nil, 0)
+        guard initialCount > 0 else {
             return ProcessCatalogSnapshot(processes: [], unreadableCount: 0)
         }
 
         // Allocate headroom for processes spawned between the size query and list call.
-        let pidCapacity = max(Int(initialBytes) / MemoryLayout<pid_t>.size + 64, 128)
+        let pidCapacity = max(Int(initialCount) + 64, 128)
         var pids = [pid_t](repeating: 0, count: pidCapacity)
-        let actualBytes = proc_listallpids(&pids, Int32(pidCapacity * MemoryLayout<pid_t>.size))
-        guard actualBytes > 0 else {
+        let actualCount = proc_listallpids(&pids, Int32(pidCapacity * MemoryLayout<pid_t>.size))
+        guard actualCount > 0 else {
             return ProcessCatalogSnapshot(processes: [], unreadableCount: 0)
         }
 
-        let pidCount = min(Int(actualBytes) / MemoryLayout<pid_t>.size, pidCapacity)
+        let pidCount = min(Int(actualCount), pidCapacity)
         var pathBuffer = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
 
         var samples: [ProcessSample] = []

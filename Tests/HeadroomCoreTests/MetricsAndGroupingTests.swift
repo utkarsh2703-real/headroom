@@ -545,4 +545,17 @@ struct MetricsAndGroupingTests {
             Issue.record("Expected falling swap trend")
         }
     }
+
+    @Test func growthTrackerHandlesExtremeFootprintsWithoutTrapping() {
+        var tracker = ProcessGrowthTracker()
+        let id = ProcessIdentity(pid: 902, startTime: 6000)
+        func sample(_ bytes: UInt64) -> ProcessSample {
+            ProcessSample(identity: id, name: "Hugefoot", executablePath: "/Applications/Hugefoot.app/Contents/MacOS/Hugefoot", physicalFootprintBytes: bytes)
+        }
+        tracker.record(samples: [sample(UInt64.max - 10)], at: 0)
+        tracker.record(samples: [sample(UInt64.max - 5)], at: 1800)
+        tracker.record(samples: [sample(UInt64.max)], at: 3600)
+        // Must not trap; a rise of a few bytes is never an alert.
+        #expect(tracker.alerts().isEmpty)
+    }
 }

@@ -75,6 +75,9 @@ public struct ProcessGrowthTracker: Equatable, Sendable {
             record.displayName = resolvedName
             record.observations.append(Observation(timestamp: timestamp, footprintBytes: footprint))
             record.observations.removeAll { $0.timestamp < retentionCutoff }
+            if record.observations.count > 2_000 {
+                record.observations.removeFirst(record.observations.count - 2_000)
+            }
             records[sample.identity] = record
         }
 
@@ -98,7 +101,9 @@ public struct ProcessGrowthTracker: Equatable, Sendable {
             let duration = last.timestamp - first.timestamp
             guard duration >= GrowthPolicy.minimumDurationSeconds else { continue }
             guard first.footprintBytes > 0 else { continue }
-            guard last.footprintBytes >= first.footprintBytes + GrowthPolicy.minimumRiseBytes else { continue }
+            guard last.footprintBytes >= first.footprintBytes,
+                  last.footprintBytes - first.footprintBytes >= GrowthPolicy.minimumRiseBytes
+            else { continue }
             guard Double(last.footprintBytes) >= Double(first.footprintBytes) * GrowthPolicy.minimumMultiplier else {
                 continue
             }

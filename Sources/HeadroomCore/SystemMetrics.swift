@@ -417,7 +417,14 @@ public struct MetricsHistoryStore: Equatable, Sendable {
         if let firstValidIndex = samples.firstIndex(where: { $0.timestamp >= cutoff }), firstValidIndex > 0 {
             samples.removeFirst(firstValidIndex)
         }
+        // Hard cap so a burst of extra samples or a stalled clock can't grow memory without bound.
+        if samples.count > Self.maximumSampleCount {
+            samples.removeFirst(samples.count - Self.maximumSampleCount)
+        }
     }
+
+    /// One hour at the fastest 2 s cadence is 1,800 samples; 2,000 leaves room for pressure-event extras.
+    public static let maximumSampleCount = 2_000
 
     public var latest: MetricsSample? {
         samples.last

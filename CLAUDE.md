@@ -59,6 +59,10 @@ Memory per app uses physical footprint, not resident size, which counts shared m
 
 Headroom must be light. Budgets: under 1% average CPU and 100 MB footprint with the window closed. Scans run only when asked.
 
+**Cleaning verdicts** come from `Docs/RESEARCH.md` (sources cited there): *Safe to offer*, *Offer with warning*, *Explain only* (open the owning app or setting), *Never*. One change from the research: a user LaunchAgent in `~/Library/LaunchAgents` whose program no longer exists is *Offer with warning*.
+
+**Bold mode** (owner's decision, 2026-12-17): a setting, off by default, that the owner turns on in Settings. It turns *Explain only* items that a normal app can move (Trash column Y or P in the research) into *Offer with warning*, each with its own warning. Everything is still unchecked, still goes to the Trash, and still needs the owner's click per item. *Never* items and the fixed denylist stay off-limits in every mode.
+
 Out of scope for v1: antivirus, duplicate photos, automatic cleaning, other Macs, App Store.
 
 ## 5. Architecture

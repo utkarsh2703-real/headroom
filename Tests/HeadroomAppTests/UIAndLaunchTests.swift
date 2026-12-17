@@ -36,10 +36,11 @@ struct UIAndLaunchTests {
             "rectangle.grid.2x2", "memorychip", "power", "internaldrive", "square.grid.2x2",
         ])
 
+        let monitor = MetricsMonitor.mockupFixture()
         for section in SidebarSection.allCases {
             for state in states {
                 model.setPreviewState(state)
-                let view = MainWindowView(updaterModel: model, initialSection: section)
+                let view = MainWindowView(updaterModel: model, metricsMonitor: monitor, initialSection: section)
                 let host = NSHostingView(rootView: view)
                 host.frame = NSRect(x: 0, y: 0, width: 1100, height: 720)
                 host.layoutSubtreeIfNeeded()
@@ -47,12 +48,13 @@ struct UIAndLaunchTests {
             }
         }
 
-        // Render MenuBarPopoverView for all placeholder pressure states.
+        // Render MenuBarPopoverView for all pressure states.
         var opened = 0
-        for pressure in [PlaceholderPressureState.normal, .elevated, .high, .unknown] {
-            let popover = MenuBarPopoverView(pressure: pressure) { opened += 1 }
+        for pressure in MemoryPressureLevel.allCases {
+            let pressureMonitor = MetricsMonitor.mockupFixture(pressure: pressure)
+            let popover = MenuBarPopoverView(monitor: pressureMonitor) { opened += 1 }
             let host = NSHostingView(rootView: popover)
-            host.frame = NSRect(x: 0, y: 0, width: 302, height: 220)
+            host.frame = NSRect(x: 0, y: 0, width: 302, height: 260)
             host.layoutSubtreeIfNeeded()
             #expect(host.fittingSize.width > 0)
         }

@@ -337,11 +337,6 @@ public struct ZipArchiveExtractor: ArchiveExtractor {
     }
 
     private func verifyExtractedTree(at root: URL, maxUnpackedBytes: UInt64) throws {
-        guard let canonicalRoot = realpathString(root.path) else {
-            throw UpdateError.extractionFailed("Could not resolve staging root.")
-        }
-        let rootPrefix = canonicalRoot.hasSuffix("/") ? canonicalRoot : canonicalRoot + "/"
-
         var totalBytes: UInt64 = 0
         var stack: [URL] = [root]
         let fm = FileManager.default
@@ -372,22 +367,8 @@ public struct ZipArchiveExtractor: ArchiveExtractor {
                     }
                     totalBytes = sum
                 case S_IFLNK:
-                    let target = try fm.destinationOfSymbolicLink(atPath: child.path)
-                    guard !target.hasPrefix("/") else {
-                        throw UpdateError.extractionFailed("Archive contains absolute symlink.")
-                    }
-                    let relativeEntry = child.path.hasPrefix(root.path + "/")
-                        ? String(child.path.dropFirst(root.path.count + 1))
-                        : child.lastPathComponent
-                    guard ArchivePathPolicy.isSafeSymlink(entryPath: relativeEntry, target: target) else {
-                        throw UpdateError.extractionFailed("Archive contains escaping symlink.")
-                    }
-                    // Also check resolved target if it exists on disk to block multi-hop symlink chains.
-                    if let resolved = realpathString(child.path) {
-                        guard resolved.hasPrefix(rootPrefix) else {
-                            throw UpdateError.extractionFailed("Archive symlink chain escapes staging root.")
-                        }
-                    }
+                    // Headroom's bundle contains no links, so any link means a bad archive.
+                    throw UpdateError.extractionFailed("Archive contains a link.")
                 default:
                     throw UpdateError.extractionFailed("Archive contains unsupported special file.")
                 }
@@ -395,11 +376,6 @@ public struct ZipArchiveExtractor: ArchiveExtractor {
         }
     }
 
-    private func realpathString(_ path: String) -> String? {
-        guard let ptr = realpath(path, nil) else { return nil }
-        defer { free(ptr) }
-        return String(cString: ptr)
-    }
 }
 
 public struct PlistBundleInspector: BundleInspector {

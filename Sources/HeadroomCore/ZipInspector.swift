@@ -6,7 +6,7 @@ public enum ZipInspectionError: Error, Equatable, Sendable {
     case invalidArchive
     case unsupportedMultiDisk
     case unsafeEntryPath(String)
-    case unsafeSymlink(entry: String, target: String)
+    case linkNotAllowed(String)
     case unsupportedSpecialFile(String)
     case unpackedSizeExceeded(limit: UInt64)
     case missingExpectedApp(String)
@@ -35,34 +35,12 @@ public enum ArchivePathPolicy {
         }
         return resolved.isEmpty ? nil : resolved
     }
-
-    /// Returns true only when a symlink at `entryPath` pointing to `target` stays strictly inside the root.
-    public static func isSafeSymlink(entryPath: String, target: String) -> Bool {
-        guard let entryComponents = normalizedRelativeComponents(entryPath),
-              !target.isEmpty,
-              !target.contains("\0"),
-              !target.hasPrefix("/")
-        else { return false }
-
-        var stack = Array(entryComponents.dropLast())
-        for segment in target.split(separator: "/", omittingEmptySubsequences: true) {
-            if segment == "." { continue }
-            if segment == ".." {
-                guard !stack.isEmpty else { return false }
-                stack.removeLast()
-            } else {
-                stack.append(String(segment))
-            }
-        }
-        return !stack.isEmpty
-    }
 }
 
-/// Pre-flight ZIP inspector that validates paths, symlinks, special files, expected app bundle,
+/// Pre-flight ZIP inspector that validates paths, refuses links and special files, checks the expected app bundle,
 /// and cumulative uncompressed size before extraction runs.
 public enum ZipInspector {
     public static let defaultMaxUnpackedBytes: UInt64 = 200_000_000
-    private static let maxSymlinkTargetBytes: UInt64 = 4_096
 
     private static let eocdSignature: UInt32 = 0x0605_4b50
     private static let centralDirSignature: UInt32 = 0x0201_4b50
@@ -117,7 +95,6 @@ public enum ZipInspector {
                   readUInt32(bytes, at: cursor) == centralDirSignature
             else { throw ZipInspectionError.invalidArchive }
 
-            let versionMadeBy = readUInt16(bytes, at: cursor + 4)
             let method = readUInt16(bytes, at: cursor + 10)
             let compressedSize32 = UInt64(readUInt32(bytes, at: cursor + 20))
             let uncompressedSize32 = UInt64(readUInt32(bytes, at: cursor + 24))
@@ -164,32 +141,15 @@ public enum ZipInspector {
             }
             totalUnpacked = sum
 
-            // Inspect UNIX mode when version-made-by host OS is UNIX (3).
-            if (versionMadeBy >> 8) == 3 {
-                let mode = (externalAttr >> 16) & 0o170000
-                switch mode {
-                case 0, 0o100000, 0o040000:
-                    // Regular file, directory, or unspecified mode.
-                    break
-                case 0o120000:
-                    // Symbolic link: read stored target from local header and verify containment.
-                    guard uncompressedSize <= maxSymlinkTargetBytes else {
-                        throw ZipInspectionError.unsafeSymlink(entry: name, target: "<oversized>")
-                    }
-                    let target = try readSymlinkTarget(
-                        bytes: bytes,
-                        localOffset: localOffset,
-                        method: method,
-                        compressedSize: compressedSize,
-                        uncompressedSize: uncompressedSize
-                    )
-                    guard ArchivePathPolicy.isSafeSymlink(entryPath: name, target: target) else {
-                        throw ZipInspectionError.unsafeSymlink(entry: name, target: target)
-                    }
-                default:
-                    // FIFO, character device, block device, socket, etc.
-                    throw ZipInspectionError.unsupportedSpecialFile(name)
-                }
+            // Check the file type whatever system made the archive (UNIX, macOS or other).
+            // Headroom's bundle contains no links, so any link is refused.
+            switch (externalAttr >> 16) & 0o170000 {
+            case 0, 0o100000, 0o040000:
+                break  // Regular file, directory, or no type recorded.
+            case 0o120000:
+                throw ZipInspectionError.linkNotAllowed(name)
+            default:
+                throw ZipInspectionError.unsupportedSpecialFile(name)  // FIFO, device, socket…
             }
 
             if components == expectedPlistComponents {
@@ -269,63 +229,6 @@ public enum ZipInspector {
             cursor = payloadStart + fieldSize
         }
         throw ZipInspectionError.invalidArchive
-    }
-
-    private static func readSymlinkTarget(
-        bytes: [UInt8],
-        localOffset: UInt64,
-        method: UInt16,
-        compressedSize: UInt64,
-        uncompressedSize: UInt64
-    ) throws -> String {
-        guard localOffset <= UInt64(bytes.count),
-              Int(localOffset) + 30 <= bytes.count
-        else { throw ZipInspectionError.invalidArchive }
-
-        let base = Int(localOffset)
-        guard readUInt32(bytes, at: base) == localHeaderSignature else {
-            throw ZipInspectionError.invalidArchive
-        }
-        let localNameLen = Int(readUInt16(bytes, at: base + 26))
-        let localExtraLen = Int(readUInt16(bytes, at: base + 28))
-        let dataStart = base + 30 + localNameLen + localExtraLen
-        guard compressedSize <= UInt64(bytes.count),
-              dataStart <= bytes.count,
-              dataStart + Int(compressedSize) <= bytes.count
-        else { throw ZipInspectionError.invalidArchive }
-
-        let payload = Array(bytes[dataStart..<(dataStart + Int(compressedSize))])
-        let rawTarget: [UInt8]
-        switch method {
-        case 0:
-            rawTarget = payload
-        case 8:
-            let cap = max(Int(uncompressedSize), 1)
-            var out = [UInt8](repeating: 0, count: cap + 1)
-            let decodedCount = payload.withUnsafeBufferPointer { src in
-                out.withUnsafeMutableBufferPointer { dst in
-                    compression_decode_buffer(
-                        dst.baseAddress!,
-                        dst.count,
-                        src.baseAddress!,
-                        src.count,
-                        nil,
-                        COMPRESSION_ZLIB
-                    )
-                }
-            }
-            guard decodedCount > 0, decodedCount <= Int(maxSymlinkTargetBytes) else {
-                throw ZipInspectionError.invalidArchive
-            }
-            rawTarget = Array(out.prefix(decodedCount))
-        default:
-            throw ZipInspectionError.invalidArchive
-        }
-
-        guard let target = String(bytes: rawTarget, encoding: .utf8) else {
-            throw ZipInspectionError.invalidArchive
-        }
-        return target
     }
 
     private static func verifyLocalHeaderMatches(

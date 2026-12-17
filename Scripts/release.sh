@@ -73,10 +73,8 @@ if git rev-parse -q --verify "refs/tags/${next_tag}" >/dev/null 2>&1; then
 fi
 
 # 6. Verify update signing key is reachable (never print it).
-if [ -z "${HEADROOM_UPDATE_KEY:-}" ]; then
-  security find-generic-password -s "Headroom update key" -w >/dev/null 2>&1 \
-    || die "update signing key 'Headroom update key' not found in login Keychain."
-fi
+security find-generic-password -s "Headroom update key" >/dev/null 2>&1 \
+  || die "update signing key 'Headroom update key' not found in login Keychain."
 
 zip="dist/Headroom-${next_version}.zip"
 sig="${zip}.sig"

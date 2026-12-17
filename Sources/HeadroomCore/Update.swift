@@ -121,8 +121,10 @@ public struct Release: Equatable, Sendable {
                   let url = URL(string: raw),
                   UpdateURLPolicy.isAllowedAssetURL(url),
                   // Only this repo's own download for this exact tag and file.
-                  url.path == "/utkarsh2703-real/headroom/releases/download/\(reply.tag_name)/\(expectedName)",
-                  url.query == nil, url.fragment == nil
+                  // Compare the raw path, so an encoded slash (%2f) can't pass as a real one.
+                  let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+                  components.percentEncodedPath == "/utkarsh2703-real/headroom/releases/download/\(reply.tag_name)/\(expectedName)",
+                  components.query == nil, components.fragment == nil
             else { return nil }
             return url
         }

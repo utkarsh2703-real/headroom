@@ -28,6 +28,11 @@ if [ -z "$sign_identity" ]; then
     sign_identity="-"
   fi
 fi
+# Never sign with any other certificate: it could put a real name or team into a public release.
+case "$sign_identity" in
+  "Headroom Local Signing"|"-") ;;
+  *) echo "Refusing to sign with '$sign_identity': only 'Headroom Local Signing' or ad hoc." >&2; exit 1 ;;
+esac
 
 if [ "$sign_identity" = "-" ]; then
   codesign --force --options runtime --sign - "$app"

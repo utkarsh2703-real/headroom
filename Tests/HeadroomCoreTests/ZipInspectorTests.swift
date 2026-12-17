@@ -157,7 +157,7 @@ private struct SyntheticZipBuilder {
 
 @Suite("HeadroomCore ZipInspector & ArchivePathPolicy Tests")
 struct ZipInspectorTests {
-    @Test func archivePathPolicyValidatesPathsAndSymlinks() {
+    @Test func archivePathPolicyValidatesPaths() {
         #expect(ArchivePathPolicy.normalizedRelativeComponents("Headroom.app/Contents/Info.plist") == ["Headroom.app", "Contents", "Info.plist"])
         #expect(ArchivePathPolicy.normalizedRelativeComponents("Headroom.app/") == ["Headroom.app"])
         #expect(ArchivePathPolicy.normalizedRelativeComponents("./Headroom.app/a") == ["Headroom.app", "a"])
@@ -168,27 +168,27 @@ struct ZipInspectorTests {
         #expect(ArchivePathPolicy.normalizedRelativeComponents("Headroom.app/../../escape") == nil)
         #expect(ArchivePathPolicy.normalizedRelativeComponents("Headroom.app//Info.plist") == nil)
         #expect(ArchivePathPolicy.normalizedRelativeComponents("Headroom.app/\0bad") == nil)
-
-        // Symlink containment
-        #expect(ArchivePathPolicy.isSafeSymlink(entryPath: "Headroom.app/Contents/Link", target: "Info.plist"))
-        #expect(ArchivePathPolicy.isSafeSymlink(entryPath: "Headroom.app/Contents/Resources/Link", target: "../Info.plist"))
-        #expect(!ArchivePathPolicy.isSafeSymlink(entryPath: "Headroom.app/Contents/Link", target: "/etc/passwd"))
-        #expect(!ArchivePathPolicy.isSafeSymlink(entryPath: "Headroom.app/Contents/Link", target: "../../../escape"))
-        #expect(!ArchivePathPolicy.isSafeSymlink(entryPath: "Headroom.app/Link", target: ".."))
-        #expect(!ArchivePathPolicy.isSafeSymlink(entryPath: "Headroom.app/Link", target: ""))
-        #expect(!ArchivePathPolicy.isSafeSymlink(entryPath: "Headroom.app/Link", target: "a\0b"))
     }
 
-    @Test func acceptsValidArchiveAndInternalSymlink() throws {
-        let zip = SyntheticZipBuilder.build(entries: [
+    @Test func acceptsValidArchiveAndRefusesAnyLink() throws {
+        let valid = SyntheticZipBuilder.build(entries: [
             .init(name: "Headroom.app/", unixMode: 0o040755),
             .init(name: "Headroom.app/Contents/Info.plist", payload: Data("<plist/>".utf8)),
-            .init(name: "Headroom.app/Contents/SafeLink", payload: Data("Info.plist".utf8), unixMode: 0o120777, method: 0),
-            .init(name: "Headroom.app/Contents/DeflatedLink", payload: Data("Info.plist".utf8), unixMode: 0o120777, method: 8),
         ])
-        let summary = try ZipInspector.validate(archiveData: zip, maxUnpackedBytes: 10_000)
-        #expect(summary.entryCount == 4)
-        #expect(summary.totalUnpackedBytes == 28)
+        let summary = try ZipInspector.validate(archiveData: valid, maxUnpackedBytes: 10_000)
+        #expect(summary.entryCount == 2)
+        #expect(summary.totalUnpackedBytes == 8)
+
+        // Even a link that stays inside the bundle is refused, stored or deflated.
+        for method: UInt16 in [0, 8] {
+            let internalLink = SyntheticZipBuilder.build(entries: [
+                .init(name: "Headroom.app/Contents/Info.plist", payload: Data("<plist/>".utf8)),
+                .init(name: "Headroom.app/Contents/SafeLink", payload: Data("Info.plist".utf8), unixMode: 0o120777, method: method),
+            ])
+            #expect(throws: ZipInspectionError.linkNotAllowed("Headroom.app/Contents/SafeLink")) {
+                _ = try ZipInspector.validate(archiveData: internalLink)
+            }
+        }
     }
 
     @Test func rejectsTraversalEscapingSymlinkSpecialFilesAndSizeCap() {
@@ -214,7 +214,7 @@ struct ZipInspectorTests {
             .init(name: "Headroom.app/Contents/Info.plist", payload: Data("x".utf8)),
             .init(name: "Headroom.app/Contents/Escape", payload: Data("../../../outside".utf8), unixMode: 0o120777),
         ])
-        #expect(throws: ZipInspectionError.unsafeSymlink(entry: "Headroom.app/Contents/Escape", target: "../../../outside")) {
+        #expect(throws: ZipInspectionError.linkNotAllowed("Headroom.app/Contents/Escape")) {
             _ = try ZipInspector.validate(archiveData: escapingLink)
         }
 
@@ -223,7 +223,7 @@ struct ZipInspectorTests {
             .init(name: "Headroom.app/Contents/Info.plist", payload: Data("x".utf8)),
             .init(name: "Headroom.app/Contents/BigLink", payload: Data(repeating: 0x61, count: 5_000), unixMode: 0o120777),
         ])
-        #expect(throws: ZipInspectionError.unsafeSymlink(entry: "Headroom.app/Contents/BigLink", target: "<oversized>")) {
+        #expect(throws: ZipInspectionError.linkNotAllowed("Headroom.app/Contents/BigLink")) {
             _ = try ZipInspector.validate(archiveData: hugeLink)
         }
 

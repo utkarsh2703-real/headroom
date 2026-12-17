@@ -1,5 +1,5 @@
 // Signs an update archive with the Ed25519 update key, writing <zip>.sig.
-// Usage: HEADROOM_UPDATE_KEY=<base64> swift Scripts/sign-update.swift <zip> <Info.plist>
+// Usage: <base64 private key on stdin> | swift Scripts/sign-update.swift <zip> <Info.plist>
 // With no arguments, prints only the base64 public key for Info.plist.
 import CryptoKit
 import Foundation
@@ -9,11 +9,12 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 
-guard let text = ProcessInfo.processInfo.environment["HEADROOM_UPDATE_KEY"],
+// stdin, not the environment, so other processes can't read the key from ours.
+guard let text = String(data: FileHandle.standardInput.readDataToEndOfFile(), encoding: .utf8),
       let raw = Data(base64Encoded: text.trimmingCharacters(in: .whitespacesAndNewlines)),
       let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: raw)
 else {
-    fail("HEADROOM_UPDATE_KEY is missing or not a valid Ed25519 private key.")
+    fail("No valid Ed25519 private key on stdin.")
 }
 
 let publicKey = key.publicKey.rawRepresentation.base64EncodedString()

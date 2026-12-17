@@ -644,6 +644,25 @@ struct UpdaterTests {
         }
         #expect(!fm.fileExists(atPath: dest2.appending(path: "Headroom.app").path))
 
+        // 2b. Links recorded by a macOS-made archive (host system 19), including a dangling
+        // two-step chain, are refused before and after unpacking.
+        let macLinkZip = root.appending(path: "maclink.zip")
+        try runPython("""
+        import zipfile, sys
+        with zipfile.ZipFile(sys.argv[1], 'w') as z:
+            z.writestr('Headroom.app/Contents/Info.plist', '<plist/>')
+            for name, target in [('Headroom.app/a/b/l1', '../..'), ('Headroom.app/a/b/l2', 'l1/../../outside_nonexistent')]:
+                info = zipfile.ZipInfo(name)
+                info.create_system = 19
+                info.external_attr = (0o120777 << 16)
+                z.writestr(info, target)
+        """, args: [macLinkZip.path])
+        let dest2b = root.appending(path: "stage2b/unpacked")
+        #expect(throws: (any Error).self) {
+            _ = try extractor.extract(archiveAt: macLinkZip, to: dest2b, expectedAppName: "Headroom.app", maxUnpackedBytes: 1_000_000)
+        }
+        #expect(!fm.fileExists(atPath: root.appending(path: "outside_nonexistent").path))
+
         // 3. Missing expected Headroom.app
         let missingAppZip = root.appending(path: "missing.zip")
         try runPython("""

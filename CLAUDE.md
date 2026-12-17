@@ -103,7 +103,7 @@ ChatGPT writes the plan. Antigravity writes and runs the tests. Claude reruns th
 |---|---|---|
 | M0 | ChatGPT: design of all screens, and the test plan | Done: owner approved `Design/` (mockup.html, DESIGN.md) on 2026-12-17, including the mountain look, one suggestion at a time, and leftovers kept by default |
 | M1 | Skeleton, CI, GitHub repo, signed updater, signing probe | Shipped as v0.1.0 (2026-12-17). Owner probes still open, see §10 |
-| M2 | Overview, Memory, menu bar | Numbers agree with Activity Monitor |
+| M2 | Overview, Memory, menu bar | Shipped as v0.1.1 (2026-12-17). Memory used within 0.21% of vm_stat |
 | M3 | Startup, Storage, Apps, read-only | Scan is correct and deletes nothing |
 | M4 | Quit, clean and uninstall to Trash | Hostile cases pass and Claude has reviewed every removal path |
 | M5 | Accessibility, performance, security review, v1.0.0 | Owner's hands-on check passes |
@@ -150,7 +150,9 @@ Build exactly what `Design/DESIGN.md` and `Design/mockup.html` show for Overview
 
 **Done:** M0 (design, test plan, research) and M1, shipped as v0.1.0: SwiftPM app for macOS 26+, Liquid Glass shell with five placeholder sections, MenuBarExtra, the signed self-updater, CI on `macos-26`, `make release`. 25 tests; HeadroomCore line coverage about 95%.
 
-**Next:** M2, as planned in §9. Antigravity builds it on a branch `m2` (thought_level high). Claude reruns the tests, compares the rendered screens with `Design/mockup.html`, and shows the owner before release.
+**Also done:** M2, shipped as v0.1.1 (commit 04827b5): live Overview, Memory and menu bar panel, the app icon, and growth and pressure suggestions. 44 tests. The security review caught `proc_listallpids` being read as bytes (it returns a count, so only ~1/10 of processes were seen); fixed, with a live regression test.
+
+**Next:** M3 (Startup, Storage, Apps, read-only). ChatGPT writes the M3 plan at medium effort, Claude settles the decisions into a §11 here, and Antigravity builds on a branch `m3` (thought_level high).
 
 **Every change goes through this loop:**
 1. Antigravity builds on a branch. Claude reviews the risky code and reruns `make test` three times.
@@ -161,7 +163,7 @@ Build exactly what `Design/DESIGN.md` and `Design/mockup.html` show for Overview
 **Where things are:** spec in this file, design in `Design/`, test plan in `Tests/TEST_PLAN.md`, storage and memory research in `Docs/RESEARCH.md`. Release signing: the update key is in the owner's login Keychain (service "Headroom update key"). The app is signed ad hoc until the owner creates the "Headroom Local Signing" certificate.
 
 **Open owner probes from M1:**
-- Install v0.1.0 in /Applications and confirm the next release offers **Update** and reopens.
+- Install v0.1.0 in /Applications (not installed as of 2026-12-17) and confirm it offers **Update** to v0.1.1 and reopens.
 - Create the "Headroom Local Signing" certificate (Keychain Access → Certificate Assistant → Create a Certificate: Self Signed Root, Code Signing, login keychain). Then pin its leaf hash in `HeadroomCodeRequirement` and check that Full Disk Access survives an update.
 
 **Known limits:** full Xcode isn't installed, so there's no XCUITest (use SwiftPM and `ImageRenderer`). The Command Line Tools lack the `@State` macro, so views use `@Observable` models. T3 delegates from a scratch chat can't use worktrees, so agents work on a branch in this folder, one at a time.

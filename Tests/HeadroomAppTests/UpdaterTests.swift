@@ -50,10 +50,7 @@ struct UpdaterTests {
         )
 
         model.start()
-        // Wait for the launch check task to finish.
-        for _ in 0..<50 where model.lastCheckDate == nil {
-            try await Task.sleep(nanoseconds: 5_000_000)
-        }
+        await model.waitForLaunchCheck()
 
         #expect(transport.requests == [fixture.feedURL])
         #expect(model.state == .available(fixture.release))

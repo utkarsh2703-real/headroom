@@ -231,6 +231,7 @@ public final class UpdaterViewModel {
     private let scheduler: any Scheduler
     private var scheduledCheck: (any ScheduledTask)?
     private var activeInstallTask: Task<Void, Never>?
+    private var launchCheckTask: Task<Void, Never>?
     private var hasStarted = false
 
     public init(
@@ -251,7 +252,7 @@ public final class UpdaterViewModel {
         hasStarted = true
         guard updater != nil else { return }
 
-        Task { [weak self] in
+        launchCheckTask = Task { [weak self] in
             await self?.checkNow()
         }
 
@@ -322,6 +323,11 @@ public final class UpdaterViewModel {
                 self?.activeInstallTask = nil
             }
         }
+    }
+
+    /// Awaits the launch check (used by tests instead of timed waits).
+    public func waitForLaunchCheck() async {
+        await launchCheckTask?.value
     }
 
     /// Awaits any in-flight install task (used by tests to synchronize cleanly without sleeps).

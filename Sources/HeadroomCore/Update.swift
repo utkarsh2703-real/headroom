@@ -119,7 +119,10 @@ public struct Release: Equatable, Sendable {
             guard matches.count == 1,
                   let raw = matches.first?.browser_download_url,
                   let url = URL(string: raw),
-                  UpdateURLPolicy.isAllowedAssetURL(url)
+                  UpdateURLPolicy.isAllowedAssetURL(url),
+                  // Only this repo's own download for this exact tag and file.
+                  url.path == "/utkarsh2703-real/headroom/releases/download/\(reply.tag_name)/\(expectedName)",
+                  url.query == nil, url.fragment == nil
             else { return nil }
             return url
         }

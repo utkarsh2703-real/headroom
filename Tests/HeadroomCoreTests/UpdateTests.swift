@@ -124,6 +124,11 @@ struct UpdateTests {
         "https://notgithub.com/utkarsh2703-real/headroom/releases/download/v1.1.0/Headroom-1.1.0.zip",
         "https://github.com@example.invalid/utkarsh2703-real/headroom/releases/download/v1.1.0/Headroom-1.1.0.zip",
         "https://github.com:8443/utkarsh2703-real/headroom/releases/download/v1.1.0/Headroom-1.1.0.zip",
+        // Right host, wrong place: another repo, another tag, or extra parts.
+        "https://github.com/someone-else/headroom/releases/download/v1.1.0/Headroom-1.1.0.zip",
+        "https://github.com/utkarsh2703-real/headroom/releases/download/v1.0.9/Headroom-1.1.0.zip",
+        "https://github.com/utkarsh2703-real/headroom/releases/download/v1.1.0/../v1.1.0/Headroom-1.1.0.zip",
+        "https://github.com/utkarsh2703-real/headroom/releases/download/v1.1.0/Headroom-1.1.0.zip?x=1",
     ])
     func u05RejectsUnsafeAssetURLs(_ badURL: String) {
         let goodZip = "https://github.com/utkarsh2703-real/headroom/releases/download/v1.1.0/Headroom-1.1.0.zip"

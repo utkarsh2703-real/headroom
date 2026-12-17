@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: macos-26
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Print toolchain versions
+        run: |
+          swift --version
+          xcrun --show-sdk-version
+
+      - name: Build
+        run: make build
+
+      - name: Test with HeadroomCore coverage
+        run: make test
+
+      - name: Build release binary
+        run: swift build -c release --product Headroom

@@ -102,7 +102,7 @@ ChatGPT writes the plan. Antigravity writes and runs the tests. Claude reruns th
 | # | Work | Done when |
 |---|---|---|
 | M0 | ChatGPT: design of all screens, and the test plan | Done: owner approved `Design/` (mockup.html, DESIGN.md) on 2026-12-17, including the mountain look, one suggestion at a time, and leftovers kept by default |
-| M1 | Skeleton, CI, GitHub repo, signed updater, signing probe | An installed build updates itself from GitHub |
+| M1 | Skeleton, CI, GitHub repo, signed updater, signing probe | Shipped as v0.1.0 (2026-12-17). Owner probes still open, see §10 |
 | M2 | Overview, Memory, menu bar | Numbers agree with Activity Monitor |
 | M3 | Startup, Storage, Apps, read-only | Scan is correct and deletes nothing |
 | M4 | Quit, clean and uninstall to Trash | Hostile cases pass and Claude has reviewed every removal path |
@@ -120,3 +120,48 @@ Every push passes two checks:
 2. **Security subagent:** Claude starts a read-only Antigravity reviewer in the background on the exact commits to be pushed. It looks for personal data, secrets, unsafe deletion, updater weaknesses, unexpected network requests and workflow permissions. Claude confirms each finding in the code. Because a push to `main` becomes an update, real findings are fixed before that push.
 
 Merge locally and push. GitHub's merge button can write the owner's real email into the merge commit.
+
+## 9. M2 plan: Overview, Memory and menu bar (decisions settled by Claude, 2026-12-17)
+
+Build exactly what `Design/DESIGN.md` and `Design/mockup.html` show for Overview, Memory and the menu bar popover, with live data. Sources and caveats are in `Docs/RESEARCH.md` part B. Read-only: no Quit button yet (M4), no storage scan (M3).
+
+**Readings** (all behind protocols, so tests use fakes)
+
+| Reading | Source | Notes |
+|---|---|---|
+| Pressure | `kern.memorystatus_vm_pressure_level` (1 normal, 2 warning, 4 critical) plus `DispatchSource.makeMemoryPressureSource` for changes | Anything else reads "unavailable", never a guess |
+| Memory used | `host_statistics64(HOST_VM_INFO64)`: (internal − purgeable + wired + compressor pages) × page size | Activity Monitor's "Memory Used". Must agree within 5% |
+| Swap | `sysctlbyname("vm.swapusage")` → `xsw_usage.xsu_used`; swap-ins/outs per second from VM counters | Counter going backwards resets the rate |
+| CPU | `host_statistics(HOST_CPU_LOAD_INFO)` tick deltas | First sample and counter resets read "unavailable" |
+| Disk | `volumeTotalCapacity` and `volumeAvailableCapacityForImportantUsage` of the home volume | |
+| Per app | `proc_pid_rusage(RUSAGE_INFO_V4).ri_phys_footprint` | Helpers grouped into their app when their executable lives inside that app's bundle (`proc_pidpath`). Others stay separate. Unreadable processes are counted and shown as "unknown", never 0 |
+
+**Sampling and cost:** every 2 s while the window is open, every 10 s otherwise, on a utility-QoS queue. One hour of history in memory only, never on disk. With the window closed: under 1% average CPU and 100 MB footprint (the window-open M1 build measured 112 MB).
+
+**Display:** bytes as GB/MB with `ByteCountFormatter(.memory)`, `monospacedDigit()`. The verdict and copy are DESIGN.md's, chosen only from real readings. Swap wording says the observed interval ("past hour" only after an hour of samples, else "Collecting history…").
+
+**Suggestions in M2:** memory only (Review open apps when pressure is warning or critical). Growth: an app is flagged only when its footprint has risen for 30 min, by at least 500 MB and to at least twice its first sample, while it kept the same PID and start time. Say "since Headroom started watching", never "since launch".
+
+**Tests (from TEST_PLAN.md):** U07–U11, A13, A14, L02, plus fixture tests for each formula. Render each screen with fixed sample data in light, dark and Reduce Transparency with `ImageRenderer` and save PNGs to `.build/screens/` (git-ignored) so Claude can compare them with the mockup.
+
+**Owner check (O02):** with Activity Monitor open, memory used, swap and pressure agree.
+
+## 10. Status and handoff (read this first in a new chat)
+
+**Done:** M0 (design, test plan, research) and M1, shipped as v0.1.0: SwiftPM app for macOS 26+, Liquid Glass shell with five placeholder sections, MenuBarExtra, the signed self-updater, CI on `macos-26`, `make release`. 25 tests; HeadroomCore line coverage about 95%.
+
+**Next:** M2, as planned in §9. Antigravity builds it on a branch `m2` (thought_level high). Claude reruns the tests, compares the rendered screens with `Design/mockup.html`, and shows the owner before release.
+
+**Every change goes through this loop:**
+1. Antigravity builds on a branch. Claude reviews the risky code and reruns `make test` three times.
+2. A read-only security review by a separate agent (medium or low effort), and its findings confirmed in the code.
+3. Push the branch and wait for CI. Then fast-forward `main`, push, wait for CI on `main`, and run `make release` (it refuses unless `main` is clean, matches origin and passed CI).
+4. Before each run of agents, check `ai-usage`. Report usage at each milestone.
+
+**Where things are:** spec in this file, design in `Design/`, test plan in `Tests/TEST_PLAN.md`, storage and memory research in `Docs/RESEARCH.md`. Release signing: the update key is in the owner's login Keychain (service "Headroom update key"). The app is signed ad hoc until the owner creates the "Headroom Local Signing" certificate.
+
+**Open owner probes from M1:**
+- Install v0.1.0 in /Applications and confirm the next release offers **Update** and reopens.
+- Create the "Headroom Local Signing" certificate (Keychain Access → Certificate Assistant → Create a Certificate: Self Signed Root, Code Signing, login keychain). Then pin its leaf hash in `HeadroomCodeRequirement` and check that Full Disk Access survives an update.
+
+**Known limits:** full Xcode isn't installed, so there's no XCUITest (use SwiftPM and `ImageRenderer`). The Command Line Tools lack the `@State` macro, so views use `@Observable` models. T3 delegates from a scratch chat can't use worktrees, so agents work on a branch in this folder, one at a time.
